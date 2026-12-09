@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { ArrowLeft, FileText } from "lucide-react";
+import { ArrowLeft, FileText, Rss } from "lucide-react";
 import { useSEO, schemas } from "@/hooks/useSEO";
 
 export default function BankruptcyReports() {
@@ -48,6 +48,14 @@ export default function BankruptcyReports() {
           <p className="mt-6 max-w-3xl font-body text-lg leading-8 text-white/70">
             سلسلة شهرية توثق إعلانات لجنة الإفلاس «إيسار»، وتفصل افتتاحات الإجراءات عن الانتقالات والإعلانات اللاحقة، مع روابط المصادر الرسمية.
           </p>
+          <a
+            href="/bankruptcy/reports/feed.xml"
+            type="application/rss+xml"
+            className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm text-white/60 transition-colors hover:text-[var(--color-gold)]"
+          >
+            <Rss className="h-4 w-4" aria-hidden="true" />
+            <span>متابعة الإصدارات الجديدة عبر RSS</span>
+          </a>
         </div>
       </section>
 

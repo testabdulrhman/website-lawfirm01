@@ -10,10 +10,9 @@ import { trackContactFormSubmit, trackPhoneClick, trackWhatsAppClick, trackEmail
 import { localePath } from "@/lib/localePath";
 import { trackMetaConfirmedSubmission } from "@/lib/metaAnalytics";
 
-// نموذج التواصل يسجّل الطلب مباشرة في نظام المكتب (بديل Formspree).
-// نفس نمط Careers.tsx: نداء مباشر لدالة الحافة. لا مفتاح مطلوب — الدالة عامة.
-const SUBMIT_ENDPOINT =
-  "https://zwaahunavepleczuamuy.supabase.co/functions/v1/web-contact";
+// نموذج التواصل يسجّل الطلب في «منصة المكتب» (office.redwan.sa) بدل النظام القديم.
+// عام بلا مفتاح، ويقبل من redwan.sa وحده. الحقول والردود كما كانت، ويُضاف الإقرار وزمن التعبئة.
+const SUBMIT_ENDPOINT = "https://office.redwan.sa/intake/contact";
 
 const GOOGLE_MAPS_URL =
   "https://www.google.com/maps/search/?api=1&query=" +
@@ -61,6 +60,7 @@ export default function Contact() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const startedAt = useRef(Date.now());
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,6 +78,8 @@ export default function Contact() {
           email: formData.email,
           service: formData.service,
           message: formData.message,
+          privacy_consent: true,
+          elapsed_ms: Date.now() - startedAt.current,
         }),
       });
       if (response.ok) {
@@ -360,7 +362,7 @@ export default function Contact() {
                     <Link href={lp("/privacy")} className="font-semibold text-[var(--color-gold)] underline underline-offset-2">
                       {lang === "ar" ? "سياسة الخصوصية" : "Privacy Policy"}
                     </Link>
-                    {lang === "ar" ? ". تُرسل بيانات هذا النموذج عبر مزود معالجة خارجي موضح في السياسة." : ". This form is transmitted through the external processor identified in the policy."}
+                    {lang === "ar" ? ". تُحفظ بيانات هذا النموذج في أنظمة الشركة كما توضح السياسة." : ". This form is stored in the Firm's systems as described in the policy."}
                   </span>
                 </label>
 

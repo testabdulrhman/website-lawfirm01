@@ -35,6 +35,13 @@
     Content-Security-Policy = "frame-ancestors 'self'; base-uri 'self'; form-action 'self' https://wa.me https://www.google.com"
 
 # ── Caching: hashed build assets are immutable; static images cached 30 days ──
+# ── خلاصة RSS للتقارير الشهرية ──
+[[headers]]
+  for = "/bankruptcy/reports/feed.xml"
+  [headers.values]
+    Content-Type = "application/rss+xml; charset=utf-8"
+    Cache-Control = "public, max-age=3600"
+
 [[headers]]
   for = "/assets/*"
   [headers.values]

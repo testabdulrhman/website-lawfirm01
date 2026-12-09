@@ -1,8 +1,8 @@
 /**
  * حجز موعد — redwan.sa/appointments
  *
- * ⚠️ كل الأوقات المعروضة تأتي من نظام الـCRM لحظياً عبر
- *    /.netlify/functions/booking — لا توجد أوقات ثابتة في هذا الملف.
+ * ⚠️ كل الأوقات المعروضة تأتي من «منصة المكتب» لحظياً عبر
+ *    https://office.redwan.sa/intake/booking — لا توجد أوقات ثابتة في هذا الملف.
  *
  * ⚠️ التوقيت: التواريخ والأوقات كلها بتوقيت الرياض (Asia/Riyadh) كما يحسبها
  *    الخادم. لا نستخدم Date محلياً لتحديد «اليوم» ولا نعتمد توقيت المتصفح.
@@ -55,7 +55,8 @@ const METHOD_LABEL: Record<MeetingMethod, string> = {
   onsite: 'حضوري في مقر المكتب',
 };
 
-const ENDPOINT = '/.netlify/functions/booking';
+// «منصة المكتب» مباشرة بدل وسيط Netlify والنظام القديم: نفس الإجراءات والحقول والردود.
+const ENDPOINT = 'https://office.redwan.sa/intake/booking';
 
 // ────────────────────────────────────────────────────────── أدوات التاريخ
 // ⚠️ نبني YYYY-MM-DD من المكوّنات المحلية لا من toISOString: الأخيرة تُرجع يوماً

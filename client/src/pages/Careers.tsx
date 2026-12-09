@@ -105,7 +105,15 @@ const COPY = {
       nameRequired: "يرجى إدخال الاسم الكامل.",
       phoneRequired: "يرجى إدخال رقم الجوال.",
       phoneInvalid: "رقم الجوال غير صحيح. يجب أن يكون بصيغة 05xxxxxxxx.",
+      emailRequired: "يرجى إدخال البريد الإلكتروني.",
+      emailInvalid: "البريد الإلكتروني غير صحيح (مثال: name@example.com).",
+      dobRequired: "يرجى إدخال تاريخ الميلاد.",
+      gradYearRequired: "يرجى كتابة سنة التخرج، أو السنة المتوقعة إن كنت طالباً.",
       universityRequired: "يرجى كتابة اسم الجامعة.",
+      majorRequired: "يرجى كتابة التخصص.",
+      qualificationsRequired: "يرجى اختيار المؤهل العلمي.",
+      aboutRequired: "يرجى الإجابة عن سؤال «ماذا تودّ أن تقول لنا؟».",
+      cvRequired: "يرجى إرفاق السيرة الذاتية (PDF أو Word).",
       gpaInvalid: "يرجى كتابة المعدل من 5 (مثال: 4.25).",
       gradYearInvalid: "سنة التخرج غير صحيحة (مثال: 2025).",
       submitFailed: "تعذّر إرسال الطلب حالياً، يرجى المحاولة لاحقاً.",
@@ -177,7 +185,15 @@ const COPY = {
       nameRequired: "Please enter your full name.",
       phoneRequired: "Please enter your mobile number.",
       phoneInvalid: "Invalid mobile number. It must be a Saudi mobile number in the format 05xxxxxxxx.",
+      emailRequired: "Please enter your email address.",
+      emailInvalid: "Invalid email address (e.g. name@example.com).",
+      dobRequired: "Please enter your date of birth.",
+      gradYearRequired: "Please enter your graduation year, or the expected year if you are a student.",
       universityRequired: "Please enter your university.",
+      majorRequired: "Please enter your major.",
+      qualificationsRequired: "Please select your qualification.",
+      aboutRequired: "Please answer the question “What would you like to tell us?”",
+      cvRequired: "Please attach your CV (PDF or Word).",
       gpaInvalid: "Please enter your GPA out of 5 (e.g. 4.25).",
       gradYearInvalid: "Invalid graduation year (e.g. 2025).",
       submitFailed: "Your application could not be sent right now. Please try again later.",
@@ -281,8 +297,33 @@ export default function Careers() {
       setError(c.errors.phoneInvalid);
       return;
     }
+    if (!email.trim()) {
+      setError(c.errors.emailRequired);
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError(c.errors.emailInvalid);
+      return;
+    }
+    if (!dob) {
+      setError(c.errors.dobRequired);
+      return;
+    }
+    const gradNum = Number(toLatinDigits(gradYear));
+    if (!gradYear.trim()) {
+      setError(c.errors.gradYearRequired);
+      return;
+    }
+    if (!Number.isInteger(gradNum) || gradNum < 1960 || gradNum > 2040) {
+      setError(c.errors.gradYearInvalid);
+      return;
+    }
     if (!university.trim()) {
       setError(c.errors.universityRequired);
+      return;
+    }
+    if (!major.trim()) {
+      setError(c.errors.majorRequired);
       return;
     }
     const gpaNum = Number(toLatinDigits(gpa).replace(/[٫,]/g, "."));
@@ -290,12 +331,19 @@ export default function Careers() {
       setError(c.errors.gpaInvalid);
       return;
     }
-    const gradNum = Number(toLatinDigits(gradYear));
-    if (gradYear.trim() && (!Number.isInteger(gradNum) || gradNum < 1960 || gradNum > 2040)) {
-      setError(c.errors.gradYearInvalid);
+    if (!qualifications) {
+      setError(c.errors.qualificationsRequired);
       return;
     }
-    if (cvFile && cvFile.size > MAX_CV_SIZE) {
+    if (!aboutMe.trim()) {
+      setError(c.errors.aboutRequired);
+      return;
+    }
+    if (!cvFile) {
+      setError(c.errors.cvRequired);
+      return;
+    }
+    if (cvFile.size > MAX_CV_SIZE) {
       setError(c.errors.fileSize);
       return;
     }
@@ -311,7 +359,7 @@ export default function Careers() {
         university: university.trim(),
         major: major.trim(),
         gpa: String(gpaNum),
-        graduation_year: gradYear.trim() ? String(gradNum) : "",
+        graduation_year: String(gradNum),
         date_of_birth: dob,
         about_me: aboutMe.trim(),
         website: website, // honeypot — يبقى فارغاً للمستخدم الحقيقي
@@ -386,7 +434,6 @@ setError(c.errors.timeout);
     "h-12 rounded-lg border-[1.5px] border-[var(--ds-line-strong)] bg-white text-base text-[var(--ds-ink)] shadow-none placeholder:text-[var(--ds-muted)]/70 focus-visible:border-[var(--ds-gold)] focus-visible:ring-[3px] focus-visible:ring-[var(--ds-gold)]/35";
   const labelClass = "font-heading text-sm font-semibold text-[var(--ds-ink)]";
   const required = <span className="text-[var(--ds-gold-text)]">*</span>;
-  const optional = <span className="font-body text-xs font-normal text-[var(--ds-muted)]">{c.optional}</span>;
   const diamond = "inline-block h-2 w-2 shrink-0 rotate-45 bg-[var(--ds-gold)]";
 
   return (
@@ -544,7 +591,7 @@ setError(c.errors.timeout);
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="email" className={labelClass}>
-                          {c.email} {optional}
+                          {c.email} {required}
                         </Label>
                         <Input
                           id="email"
@@ -556,6 +603,7 @@ setError(c.errors.timeout);
                           dir="ltr"
                           className={`${fieldClass} text-left`}
                           autoComplete="email"
+                          required
                         />
                       </div>
                     </div>
@@ -564,7 +612,7 @@ setError(c.errors.timeout);
                     <div className="grid grid-cols-2 gap-4 sm:gap-6">
                       <div className="space-y-2">
                         <Label htmlFor="dob" className={labelClass}>
-                          {c.dob}
+                          {c.dob} {required}
                         </Label>
                         <div className="relative">
                         <Input
@@ -580,6 +628,7 @@ setError(c.errors.timeout);
                           // فيُخفى القالب ما دام الحقل فارغاً ويظهر بدله نص «اختر التاريخ»
                           className={`${fieldClass} text-left ${dob ? "" : "text-transparent [&::-webkit-datetime-edit]:text-transparent"}`}
                           autoComplete="bday"
+                          required
                         />
                         {!dob && (
                           <span className="pointer-events-none absolute inset-y-0 start-4 flex items-center font-body text-base text-[var(--ds-muted)]/70">
@@ -590,7 +639,7 @@ setError(c.errors.timeout);
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="grad_year" className={labelClass}>
-                          {c.gradYear}
+                          {c.gradYear} {required}
                         </Label>
                         <Input
                           id="grad_year"
@@ -600,6 +649,7 @@ setError(c.errors.timeout);
                           onChange={(e) => setGradYear(e.target.value.replace(/[^\d٠-٩]/g, "").slice(0, 4))}
                           placeholder={c.gradYearPlaceholder}
                           className={fieldClass}
+                          required
                         />
                       </div>
                     </div>
@@ -623,7 +673,7 @@ setError(c.errors.timeout);
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="major" className={labelClass}>
-                          {c.major}
+                          {c.major} {required}
                         </Label>
                         <Input
                           id="major"
@@ -633,6 +683,7 @@ setError(c.errors.timeout);
                           placeholder={c.majorPlaceholder}
                           className={fieldClass}
                           maxLength={200}
+                          required
                         />
                       </div>
                     </div>
@@ -656,7 +707,7 @@ setError(c.errors.timeout);
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="qualifications" className={labelClass}>
-                          {c.qualifications}
+                          {c.qualifications} {required}
                         </Label>
                         <div className="relative">
                         <select
@@ -664,6 +715,7 @@ setError(c.errors.timeout);
                           name="qualifications"
                           value={qualifications}
                           onChange={(e) => setQualifications(e.target.value)}
+                          required
                           className={`${fieldClass} w-full appearance-none border-solid pe-9 ps-3 outline-none ${qualifications ? "" : "text-[var(--ds-muted)]"}`}
                         >
                           <option value="">{c.qualificationsPlaceholder}</option>
@@ -682,7 +734,7 @@ setError(c.errors.timeout);
                     <div className="space-y-3 border-t border-[var(--ds-line)] pt-8">
                       <p className="font-heading text-base font-bold text-[var(--ds-ink)]">{c.aboutLead}</p>
                       <Label htmlFor="about_me" className="block font-heading text-lg font-bold leading-relaxed text-[var(--ds-ink)]">
-                        {c.aboutQuestion}
+                        {c.aboutQuestion} {required}
                       </Label>
                       <Textarea
                         id="about_me"
@@ -690,6 +742,7 @@ setError(c.errors.timeout);
                         value={aboutMe}
                         onChange={(e) => setAboutMe(e.target.value)}
                         placeholder={c.aboutPlaceholder}
+                        required
                         className={`${fieldClass} h-auto min-h-48 resize-y py-3 leading-relaxed`}
                       />
                       <p className="font-body text-xs text-[var(--ds-muted)]">
@@ -700,7 +753,7 @@ setError(c.errors.timeout);
                     {/* السيرة الذاتية */}
                     <div className="space-y-2">
                       <Label htmlFor="cv" className={labelClass}>
-                        {c.cv} {optional}
+                        {c.cv} {required}
                       </Label>
                       <label
                         htmlFor="cv"

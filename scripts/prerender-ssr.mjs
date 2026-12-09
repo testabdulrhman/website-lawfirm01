@@ -19,6 +19,7 @@ import { fileURLToPath } from 'url';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { writeReportsFeed, FEED_PATH } from './reports-feed.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = join(__dirname, '..');
@@ -419,6 +420,9 @@ async function run() {
     copyFileSync(notFoundSource, notFoundDest);
     console.log('  📄 404.html copied as fallback');
   }
+
+  const feedItems = writeReportsFeed(SEO_DATA, DIST_DIR, PROJECT_ROOT);
+  console.log(`  📰 ${FEED_PATH} (${feedItems} reports)`);
 }
 
 run().catch(err => {
