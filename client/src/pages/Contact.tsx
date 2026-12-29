@@ -155,18 +155,20 @@ export default function Contact() {
             </div>
             <div className="flex-1 min-w-0">
               <h2 className="font-heading text-lg md:text-xl font-semibold text-[var(--color-navy)] mb-2">
-                احجز موعد استشارة مباشرة
+                {lang === "ar" ? "احجز موعد استشارة مباشرة" : "Book a consultation"}
               </h2>
               <p className="font-body text-sm text-[var(--color-navy)]/70 leading-relaxed">
-                اختر الخدمة وطريقة الاجتماع — حضورياً في المكتب أو عن بُعد — من الأوقات الشاغرة
-                فعلياً، ويصلك رقم مرجعي فور التأكيد.
+                {lang === "ar"
+                  ? "اختر الخدمة وطريقة الاجتماع — حضورياً في المكتب أو عن بُعد — من الأوقات الشاغرة فعلياً، ويصلك رقم مرجعي فور التأكيد."
+                  : "Select a service, choose an in-office or remote meeting, and pick an available time. The booking form is currently in Arabic; you can also send an inquiry using the form below."}
               </p>
             </div>
             <Link
               href={lp("/appointments")}
+              hrefLang="ar"
               className="inline-flex shrink-0 items-center justify-center gap-2 bg-[var(--color-navy)] px-6 py-3 font-heading text-sm font-medium text-[var(--color-cream)] transition-colors hover:bg-[var(--color-navy-light)] active:scale-[0.97]"
             >
-              حجز موعد
+              {lang === "ar" ? "حجز موعد" : "Book appointment (Arabic)"}
             </Link>
           </div>
         </div>
