@@ -1,8 +1,8 @@
 // ============================================================
 // استكمال مستندات طلب التوظيف (/careers/complete?id=...)
 // يفتحها المتقدّم عبر رابط يصله برسالة نصية من المكتب، فيرفع مستنداته
-// على طلبه القائم دون إعادة التقديم. الواجهة الخلفية: Edge Function
-// submit-application (action: status | complete).
+// على طلبه القائم دون إعادة التقديم. الواجهة الخلفية: قسم «التوظيف» بمنصة المكتب
+// (office.redwan.sa/intake/careers — action: status | complete). كل ملف يُرسل في طلب مستقل.
 // ============================================================
 import { useEffect, useRef, useState } from "react";
 import { useSearch } from "wouter";
@@ -21,11 +21,7 @@ import {
   Scale,
 } from "lucide-react";
 
-const ENDPOINT =
-  "https://zwaahunavepleczuamuy.supabase.co/functions/v1/submit-application";
-// المفتاح العام (anon) — علني بطبيعته؛ مطلوب لبوابة Supabase
-const SUPABASE_ANON_KEY =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp3YWFodW5hdmVwbGVjenVhbXV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyOTY1ODUsImV4cCI6MjA4OTg3MjU4NX0.kXByPtJOV-TN7G2f8jcr0DwAX4ldtSu576Rpitwls7M";
+const ENDPOINT = "https://office.redwan.sa/intake/careers";
 
 const MAX_SIZE = 8 * 1024 * 1024; // 8 ميجابايت
 const ALLOWED_EXT = [".pdf", ".doc", ".docx", ".jpg", ".jpeg", ".png"];
@@ -117,11 +113,7 @@ export default function CareersComplete() {
       try {
         const res = await fetch(ENDPOINT, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "status", id }),
         });
         const data = await res.json();
@@ -176,36 +168,31 @@ export default function CareersComplete() {
     setSubmitting(true);
     setError(null);
     try {
-      const payload: Record<string, string> = { action: "complete", id };
+      // ملف في كل طلب: ثلاثة ملفات كبيرة معاً تتجاوز حد الطلب الواحد. وما وصل لا يُعاد إرساله إن تعثّر ما بعده.
       for (const d of DOCS) {
         const f = files[d.key];
         if (!f) continue;
-        payload[d.b64Key] = await readFileAsDataURL(f);
-        payload[d.nameKey] = f.name;
-      }
-
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
-      let res: Response;
-      try {
-        res = await fetch(ENDPOINT, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-          },
-          body: JSON.stringify(payload),
-          signal: controller.signal,
-        });
-      } finally {
-        clearTimeout(timer);
-      }
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.error) {
-        setError(data.error || "تعذّر رفع المستندات. حاول مرة أخرى.");
-        return;
+        const payload = { action: "complete", id, [d.b64Key]: await readFileAsDataURL(f), [d.nameKey]: f.name };
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
+        let res: Response;
+        try {
+          res = await fetch(ENDPOINT, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+            signal: controller.signal,
+          });
+        } finally {
+          clearTimeout(timer);
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.error) {
+          setError(data.error || "تعذّر رفع المستندات. حاول مرة أخرى.");
+          return;
+        }
+        remove(d.key);
+        setStatus((s) => (s ? { ...s, [d.hasKey]: true } : s));
       }
       setDone(true);
     } catch (e) {

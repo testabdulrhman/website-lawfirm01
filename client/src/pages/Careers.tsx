@@ -4,8 +4,7 @@
 // الألوان والأشكال من نظام تصميم الشركة (Design System) محصورةً في متغيرات --ds-* داخل الصفحة؛
 // الخطوط خطوط الموقع نفسها. متجاوب جوال أولاً.
 // الواجهة: خريطة المملكة المنقّطة (النقطة على مقر الشركة) وبجانبها العنوان؛ ثم المزايا بجانب النموذج.
-// نموذج التقديم مرتبط بـ Edge Function: submit-application (نظام المكتب)
-// ملاحظة: لا مفاتيح سرية في الصفحة — anon key علني بطبيعته (بوابة Supabase تتطلبه)
+// نموذج التقديم يسجّل الطلب في قسم «التوظيف» بمنصة المكتب (office.redwan.sa/intake/careers)، بلا أي مفتاح في الصفحة.
 // ============================================================
 import { useRef, useState } from "react";
 import { Link } from "wouter";
@@ -19,11 +18,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { FIRM_NAME_AR, FIRM_NAME_EN } from "@/lib/firmIdentity";
 import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, AlertCircle, Loader2, Upload, Send } from "lucide-react";
 
-const SUBMIT_ENDPOINT =
-  "https://zwaahunavepleczuamuy.supabase.co/functions/v1/submit-application";
-// المفتاح العام (anon) — علني بطبيعته؛ مطلوب لبوابة Supabase منذ تفعيل التحقق على الدالة
-const SUPABASE_ANON_KEY =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp3YWFodW5hdmVwbGVjenVhbXV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyOTY1ODUsImV4cCI6MjA4OTg3MjU4NX0.kXByPtJOV-TN7G2f8jcr0DwAX4ldtSu576Rpitwls7M";
+const SUBMIT_ENDPOINT = "https://office.redwan.sa/intake/careers";
 
 const MAX_CV_SIZE = 8 * 1024 * 1024; // 8 ميجابايت
 const UPLOAD_TIMEOUT_MS = 90 * 1000; // 90 ثانية (رفع سيرة كبيرة على جوال بطيء + معالجة الخادم)
@@ -352,11 +347,7 @@ export default function Careers() {
       try {
         res = await fetch(SUBMIT_ENDPOINT, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
           signal: controller.signal,
         });
