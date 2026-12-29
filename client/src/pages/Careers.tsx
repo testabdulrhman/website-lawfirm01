@@ -26,16 +26,6 @@ const ALLOWED_CV_EXT = [".pdf", ".doc", ".docx"];
 // الأرقام العربية-الهندية (٤٫٢٥) تُقبل في المعدل وسنة التخرج
 const toLatinDigits = (v: string) => v.trim().replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 
-// الجنسية تُحفظ في المنصة بالاسم العربي (العمود الأول) في الواجهتين
-const NATIONALITIES: [string, string][] = [
-  ["سعودي", "Saudi"], ["إماراتي", "Emirati"], ["بحريني", "Bahraini"], ["عُماني", "Omani"], ["قطري", "Qatari"], ["كويتي", "Kuwaiti"],
-  ["أردني", "Jordanian"], ["باكستاني", "Pakistani"], ["تونسي", "Tunisian"], ["جزائري", "Algerian"], ["سوداني", "Sudanese"], ["سوري", "Syrian"],
-  ["عراقي", "Iraqi"], ["فلسطيني", "Palestinian"], ["لبناني", "Lebanese"], ["ليبي", "Libyan"], ["مصري", "Egyptian"], ["مغربي", "Moroccan"],
-  ["موريتاني", "Mauritanian"], ["هندي", "Indian"], ["يمني", "Yemeni"],
-];
-const OTHER = "other";
-const GPA_SCALES = ["5", "4", "100"];
-
 /** أمثلة الأرقام (05**** و+966****) تُعرض يسار-يمين داخل النص العربي وإلا انقلبت النجوم */
 function withLtrNumbers(text: string) {
   return text.split(/(\+?\d+\*+)/).map((part, i) =>
@@ -108,14 +98,8 @@ const COPY = {
     major: "التخصص",
     majorPlaceholder: "تخصصك",
     gpa: "المعدل",
+    gpaOutOf: "من 5",
     gpaPlaceholder: "مثال: 4.25",
-    gpaScale: "المعدل من كم؟",
-    gpaScalePlaceholder: "اختر",
-    gpaScaleOption: (n: string) => `من ${n}`,
-    nationality: "الجنسية",
-    nationalityPlaceholder: "اختر",
-    nationalityOther: "جنسية أخرى",
-    nationalityOtherPlaceholder: "اكتب جنسيتك",
     aboutLead: "والآن، نودّ أن نتعرّف عليك بطريقتك.",
     aboutQuestion: "تخيّل أن سيرتك الذاتية لم تصلنا، وأن ما ستكتبه هنا هو فرصتك الوحيدة لنتعرّف عليك. ماذا تودّ أن تقول لنا؟",
     aboutPlaceholder: "هذه مساحتك. اكتب كما تحب، وبالقدر الذي تراه مناسباً…",
@@ -141,10 +125,7 @@ const COPY = {
       phoneInvalid: "رقم الجوال غير صحيح. أدخله مباشرة مثل: 05******** أو برمز الدولة مثل: +966*********",
       phoneHint: "يمكن إدخال الرقم مباشرة مثل: 05******** أو إدخاله برمز الدولة مثل: +966*********",
       universityRequired: "يرجى كتابة اسم الجامعة.",
-      nationalityRequired: "يرجى اختيار الجنسية.",
-      gpaRequired: "يرجى كتابة المعدل.",
-      gpaScaleRequired: "يرجى اختيار المعدل من كم: 5 أو 4 أو 100.",
-      gpaInvalid: (n: string) => `المعدل غير صحيح. يرجى كتابته من ${n}.`,
+      gpaInvalid: "يرجى كتابة المعدل من 5 (مثال: 4.25).",
       gradYearInvalid: "سنة التخرج غير صحيحة (مثال: 2025).",
       submitFailed: "تعذّر إرسال الطلب حالياً، يرجى المحاولة لاحقاً.",
       timeout:
@@ -190,14 +171,8 @@ const COPY = {
     major: "Major",
     majorPlaceholder: "Your major",
     gpa: "GPA",
+    gpaOutOf: "out of 5",
     gpaPlaceholder: "e.g. 4.25",
-    gpaScale: "GPA scale",
-    gpaScalePlaceholder: "Select",
-    gpaScaleOption: (n: string) => `Out of ${n}`,
-    nationality: "Nationality",
-    nationalityPlaceholder: "Select",
-    nationalityOther: "Other",
-    nationalityOtherPlaceholder: "Enter your nationality",
     aboutLead: "Now, we'd like to get to know you — your way.",
     aboutQuestion: "Imagine your CV never reached us, and what you write here is your only chance to introduce yourself. What would you like to tell us?",
     aboutPlaceholder: "This is your space. Write as you like, as much as you see fit…",
@@ -223,10 +198,7 @@ const COPY = {
       phoneInvalid: "Invalid mobile number. Enter it directly, e.g. 05********, or with the country code, e.g. +966*********",
       phoneHint: "Enter your number directly, e.g. 05********, or with the country code, e.g. +966*********",
       universityRequired: "Please enter your university.",
-      nationalityRequired: "Please select your nationality.",
-      gpaRequired: "Please enter your GPA.",
-      gpaScaleRequired: "Please select your GPA scale: 5, 4 or 100.",
-      gpaInvalid: (n: string) => `Invalid GPA. Please enter it out of ${n}.`,
+      gpaInvalid: "Please enter your GPA out of 5 (e.g. 4.25).",
       gradYearInvalid: "Invalid graduation year (e.g. 2025).",
       submitFailed: "Your application could not be sent right now. Please try again later.",
       timeout:
@@ -258,9 +230,6 @@ export default function Careers() {
   const [university, setUniversity] = useState("");
   const [major, setMajor] = useState("");
   const [gpa, setGpa] = useState("");
-  const [gpaScale, setGpaScale] = useState("");
-  const [nationality, setNationality] = useState("");
-  const [otherNationality, setOtherNationality] = useState("");
   const [aboutMe, setAboutMe] = useState("");
   const [website, setWebsite] = useState(""); // honeypot
   const [cvFile, setCvFile] = useState<File | null>(null);
@@ -306,9 +275,6 @@ export default function Careers() {
     setUniversity("");
     setMajor("");
     setGpa("");
-    setGpaScale("");
-    setNationality("");
-    setOtherNationality("");
     setAboutMe("");
     setWebsite("");
     setCvFile(null);
@@ -331,26 +297,13 @@ export default function Careers() {
       setError(phone.trim() ? c.errors.phoneInvalid : c.errors.phoneRequired);
       return;
     }
-    const cleanNationality = (nationality === OTHER ? otherNationality : nationality).trim();
-    if (!cleanNationality) {
-      setError(c.errors.nationalityRequired);
-      return;
-    }
     if (!university.trim()) {
       setError(c.errors.universityRequired);
       return;
     }
     const gpaNum = Number(toLatinDigits(gpa).replace(/[٫,]/g, "."));
-    if (!gpa.trim()) {
-      setError(c.errors.gpaRequired);
-      return;
-    }
-    if (!gpaScale) {
-      setError(c.errors.gpaScaleRequired);
-      return;
-    }
-    if (!Number.isFinite(gpaNum) || gpaNum < 0 || gpaNum > Number(gpaScale)) {
-      setError(c.errors.gpaInvalid(gpaScale));
+    if (!gpa.trim() || !Number.isFinite(gpaNum) || gpaNum < 0 || gpaNum > 5) {
+      setError(c.errors.gpaInvalid);
       return;
     }
     const gradNum = Number(toLatinDigits(gradYear));
@@ -374,8 +327,6 @@ export default function Careers() {
         university: university.trim(),
         major: major.trim(),
         gpa: String(gpaNum),
-        gpa_scale: gpaScale,
-        nationality: cleanNationality,
         graduation_year: gradYear.trim() ? String(gradNum) : "",
         date_of_birth: dob,
         about_me: aboutMe.trim(),
@@ -602,71 +553,6 @@ setError(c.errors.timeout);
                       </div>
                     </div>
 
-                    {/* الجنسية + المؤهل */}
-                    <div className="grid grid-cols-2 gap-4 sm:gap-6">
-                      <div className="space-y-2">
-                        <Label htmlFor="nationality" className={labelClass}>
-                          {c.nationality} {required}
-                        </Label>
-                        <div className="relative">
-                        <select
-                          id="nationality"
-                          name="nationality"
-                          value={nationality}
-                          onChange={(e) => setNationality(e.target.value)}
-                          className={`${fieldClass} w-full appearance-none border-solid pe-9 ps-3 outline-none ${nationality ? "" : "text-[var(--ds-muted)]"}`}
-                          required
-                        >
-                          <option value="">{c.nationalityPlaceholder}</option>
-                          {NATIONALITIES.map(([ar, en]) => (
-                            <option key={ar} value={ar} className="text-[var(--ds-ink)]">
-                              {isEnglish ? en : ar}
-                            </option>
-                          ))}
-                          <option value={OTHER} className="text-[var(--ds-ink)]">
-                            {c.nationalityOther}
-                          </option>
-                        </select>
-                        <ChevronDown className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ds-muted)]" />
-                        </div>
-                        {nationality === OTHER && (
-                          <Input
-                            id="nationality_other"
-                            name="nationality_other"
-                            aria-label={c.nationalityOtherPlaceholder}
-                            value={otherNationality}
-                            onChange={(e) => setOtherNationality(e.target.value)}
-                            placeholder={c.nationalityOtherPlaceholder}
-                            className={fieldClass}
-                            maxLength={60}
-                            required
-                          />
-                        )}
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="qualifications" className={labelClass}>
-                          {c.qualifications}
-                        </Label>
-                        <div className="relative">
-                        <select
-                          id="qualifications"
-                          name="qualifications"
-                          value={qualifications}
-                          onChange={(e) => setQualifications(e.target.value)}
-                          className={`${fieldClass} w-full appearance-none border-solid pe-9 ps-3 outline-none ${qualifications ? "" : "text-[var(--ds-muted)]"}`}
-                        >
-                          <option value="">{c.qualificationsPlaceholder}</option>
-                          {c.degrees.map((d) => (
-                            <option key={d} value={d} className="text-[var(--ds-ink)]">
-                              {d}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ds-muted)]" />
-                        </div>
-                      </div>
-                    </div>
-
                     {/* تاريخ الميلاد + سنة التخرج */}
                     <div className="grid grid-cols-2 gap-4 sm:gap-6">
                       <div className="space-y-2">
@@ -745,40 +631,39 @@ setError(c.errors.timeout);
                       </div>
                     </div>
 
-                    {/* المعدل + من كم */}
+                    {/* المعدل من ٥ + المؤهل */}
                     <div className="grid grid-cols-2 gap-4 sm:gap-6">
                       <div className="space-y-2">
                         <Label htmlFor="gpa" className={labelClass}>
-                          {c.gpa} {required}
+                          {c.gpa} <span className="font-body text-xs font-normal text-[var(--ds-muted)]">({c.gpaOutOf})</span> {required}
                         </Label>
                         <Input
                           id="gpa"
                           name="gpa"
                           inputMode="decimal"
                           value={gpa}
-                          onChange={(e) => setGpa(e.target.value.replace(/[^\d٠-٩.,٫]/g, "").slice(0, 5))}
+                          onChange={(e) => setGpa(e.target.value.replace(/[^\d٠-٩.,٫]/g, "").slice(0, 4))}
                           placeholder={c.gpaPlaceholder}
                           className={fieldClass}
                           required
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="gpa_scale" className={labelClass}>
-                          {c.gpaScale} {required}
+                        <Label htmlFor="qualifications" className={labelClass}>
+                          {c.qualifications}
                         </Label>
                         <div className="relative">
                         <select
-                          id="gpa_scale"
-                          name="gpa_scale"
-                          value={gpaScale}
-                          onChange={(e) => setGpaScale(e.target.value)}
-                          className={`${fieldClass} w-full appearance-none border-solid pe-9 ps-3 outline-none ${gpaScale ? "" : "text-[var(--ds-muted)]"}`}
-                          required
+                          id="qualifications"
+                          name="qualifications"
+                          value={qualifications}
+                          onChange={(e) => setQualifications(e.target.value)}
+                          className={`${fieldClass} w-full appearance-none border-solid pe-9 ps-3 outline-none ${qualifications ? "" : "text-[var(--ds-muted)]"}`}
                         >
-                          <option value="">{c.gpaScalePlaceholder}</option>
-                          {GPA_SCALES.map((n) => (
-                            <option key={n} value={n} className="text-[var(--ds-ink)]">
-                              {c.gpaScaleOption(n)}
+                          <option value="">{c.qualificationsPlaceholder}</option>
+                          {c.degrees.map((d) => (
+                            <option key={d} value={d} className="text-[var(--ds-ink)]">
+                              {d}
                             </option>
                           ))}
                         </select>
