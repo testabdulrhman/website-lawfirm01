@@ -57,3 +57,20 @@ export function stripLangPrefix(path: string): string {
   if (path.startsWith("/ur/")) return path.slice(3);
   return path;
 }
+
+/**
+ * A language switch should never invent an English booking route: booking
+ * itself is intentionally Arabic-only. English contact offers the inquiry
+ * form and a clearly labeled link back to booking.
+ */
+export function languageSwitchPath(path: string, lang: Language): string {
+  const basePath = stripLangPrefix(path);
+  if (
+    lang === "en" &&
+    (basePath === "/appointments" || basePath === "/appointments/success")
+  ) {
+    return "/en/contact";
+  }
+  if (lang === "ar") return basePath || "/";
+  return `/${lang}${basePath === "/" ? "" : basePath}`;
+}

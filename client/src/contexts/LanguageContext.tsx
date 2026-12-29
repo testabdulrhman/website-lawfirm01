@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
+import { languageSwitchPath } from "@/lib/localePath";
 
 export type Language = "ar" | "en" | "ur";
 
@@ -50,20 +51,7 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
 
   const setLang = useCallback((newLang: Language) => {
     if (newLang === lang) return;
-    // Get the base path (strip current prefix)
-    let basePath = location;
-    if (basePath.startsWith("/en/")) basePath = basePath.slice(3);
-    else if (basePath === "/en") basePath = "/";
-    else if (basePath.startsWith("/ur/")) basePath = basePath.slice(3);
-    else if (basePath === "/ur") basePath = "/";
-
-    // Build new path with target prefix
-    if (newLang === "ar") {
-      setLocation(basePath || "/");
-    } else {
-      const suffix = basePath === "/" ? "" : basePath;
-      setLocation(`/${newLang}${suffix}`);
-    }
+    setLocation(languageSwitchPath(location, newLang));
     setLangState(newLang);
   }, [lang, location, setLocation]);
 

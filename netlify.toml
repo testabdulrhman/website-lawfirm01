@@ -304,6 +304,20 @@
 # خلف client/public/_redirects ولم تُنفَّذ قط حتى حُذف. الضبط pretty_urls = false
 # أعلاه يمنع إضافة الشرطة المائلة أصلاً، فلا حاجة إليها.
 
+# ── Booking is Arabic-only until a complete English flow is available.
+# Preserve old/direct English URLs without adding duplicate indexable pages.
+[[redirects]]
+  from = "/en/appointments"
+  to = "/appointments"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/en/appointments/success"
+  to = "/appointments/success"
+  status = 302
+  force = true
+
 # ── CRITICAL: Catch-all returns 404 for unknown routes ──
 # All valid pages are pre-rendered as /path/index.html — Netlify auto-serves them.
 # Any route that doesn't match a pre-rendered file gets a real 404 response.
