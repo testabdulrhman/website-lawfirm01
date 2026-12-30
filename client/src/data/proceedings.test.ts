@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   PROCEEDINGS, VOTE_ZAHRANI, proceedingTitle, noticeSeo, stagesOf, statusOf, docsOf, isOpen,
-  leftText, daysLeft, phaseOf, activeNotice,
+  leftText, daysLeft, phaseOf, activeNotice, riyadhDay, headline,
 } from "./proceedings";
 
 const seoData = JSON.parse(readFileSync(join(__dirname, "../../../scripts/seo-data.json"), "utf8"));
@@ -60,6 +60,33 @@ describe("stages and status", () => {
     expect(leftText(daysLeft(rahima, "2026-10-26"))).toBe("تبقى 8 أيام");
   });
 
+  it("renders neutral dated status when the live clock is not yet available", () => {
+    const day = riyadhDay(null);
+    expect(day).toBeNull();
+    expect(riyadhDay(NaN)).toBeNull();
+    expect(PROCEEDINGS.filter(p => isOpen(p, day))).toEqual([]);
+    expect(statusOf(rahima, day)).toEqual({ open: false, text: "آخر موعد: 3 نوفمبر 2026" });
+    const S = stagesOf(rahima, day);
+    const claims = S.find(s => s.t === "تقديم المطالبات");
+    expect(claims).toMatchObject({ when: "2026-11-03", state: "next", done: false, current: false });
+    expect(headline(S.find(s => s.state === "latest"), rahima)).toBe("أُعلن افتتاح الإجراء");
+    expect(docsOf(rahima).some(d => d.url.includes("AdID=9527"))).toBe(true);
+    expect(statusOf(daghm, day).text).toBe("رُفعت قائمة المطالبات");
+  });
+
+  it("uses Riyadh's calendar date at the actual UTC boundary, including all of Nov 3", () => {
+    const before = riyadhDay(Date.parse("2026-11-02T20:59:59.999Z"));
+    const start = riyadhDay(Date.parse("2026-11-02T21:00:00Z"));
+    const end = riyadhDay(Date.parse("2026-11-03T20:59:59.999Z"));
+    const closed = riyadhDay(Date.parse("2026-11-03T21:00:00Z"));
+    expect([before, start, end, closed]).toEqual(["2026-11-02", "2026-11-03", "2026-11-03", "2026-11-04"]);
+    expect([before, start, end].map(day => statusOf(rahima, day).open)).toEqual([true, true, true]);
+    expect(leftText(daysLeft(rahima, start!))).toBe("اليوم آخر يوم");
+    expect(statusOf(rahima, closed)).toEqual({ open: false, text: "انتهت مدة المطالبات" });
+    expect(stagesOf(rahima, closed).find(s => s.t === "تقديم المطالبات")?.current).toBe(false);
+    expect(statusOf(rahima, riyadhDay(Date.parse("2026-12-30T12:00:00+03:00"))).open).toBe(false);
+  });
+
   it("marks the open claims period as the current stage", () => {
     const S = stagesOf(rahima, "2026-10-26");
     expect(S.find(s => s.state === "latest")?.t).toBe("تقديم المطالبات");
@@ -88,6 +115,21 @@ describe("stages and status", () => {
     expect(phaseOf(VOTE_ZAHRANI, Date.parse("2026-08-16T14:00:00+03:00"))).toBe("during");
     expect(phaseOf(VOTE_ZAHRANI, Date.parse("2026-08-16T15:01:00+03:00"))).toBe("after");
     expect(activeNotice(zahrani, Date.parse("2026-10-26T12:00:00+03:00"))).toBeUndefined();
+  });
+
+  it("keeps the voting notice neutral until the live clock is available, then restores its existing behavior", () => {
+    expect(phaseOf(VOTE_ZAHRANI, null)).toBe("unknown");
+    expect(phaseOf(VOTE_ZAHRANI, NaN)).toBe("unknown");
+    expect(activeNotice(zahrani, null)).toBeUndefined();
+    expect(stagesOf(zahrani, null).find(s => s.t === "تصويت الدائنين على المقترح")?.state).toBe("next");
+    const before = Date.parse("2026-08-16T12:59:59+03:00");
+    const start = Date.parse("2026-08-16T13:00:00+03:00");
+    const end = Date.parse("2026-08-16T15:00:00+03:00");
+    expect([before, start, end, end + 1].map(ms => phaseOf(VOTE_ZAHRANI, ms))).toEqual(["before", "during", "during", "after"]);
+    expect(activeNotice(zahrani, before)).toBe(VOTE_ZAHRANI);
+    expect(activeNotice(zahrani, start)).toBe(VOTE_ZAHRANI);
+    expect(activeNotice(zahrani, end + 1)).toBeUndefined();
+    expect(docsOf(zahrani).some(d => d.url === "/bankruptcy/Hassan-Misfer-Al-Zahrani/vote")).toBe(true);
   });
 
   it("keeps the vote notice whole", () => {

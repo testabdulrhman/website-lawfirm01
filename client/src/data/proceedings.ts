@@ -234,11 +234,17 @@ export const fmt = (iso?: string) => {
   const [y, m, d] = iso.split("-").map(Number);
   return `${d} ${MONTHS[m - 1]} ${y}`;
 };
-export const riyadhDay = (ms: number) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date(ms));
+export const riyadhDay = (ms: number | null): string | null => {
+  if (ms === null || !Number.isFinite(ms)) return null;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date(ms));
+  const part = (type: string) => parts.find(p => p.type === type)?.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
+};
 const dayNum = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
 /** the last day of a period counts in full */
-export const isOpen = (p: Proceeding, today: string) => !!p.deadline && today <= p.deadline;
+export const isOpen = (p: Proceeding, today: string | null) => today !== null && !!p.deadline && today <= p.deadline;
 export const daysLeft = (p: Proceeding, today: string) => (p.deadline ? dayNum(p.deadline) - dayNum(today) : 0);
 export const leftText = (n: number) =>
   n === 0 ? "اليوم آخر يوم" : n === 1 ? "يبقى يوم واحد" : n === 2 ? "يبقى يومان" : n <= 10 ? `تبقى ${n} أيام` : `يبقى ${n} يوماً`;
@@ -251,16 +257,16 @@ export const courtCity = (c?: string): "riyadh" | "dammam" | null =>
 export type StageState = "done" | "latest" | "next";
 export interface Stage { t: string; when?: string; done?: boolean; current?: boolean; note?: string; state: StageState }
 
-export function stagesOf(p: Proceeding, today: string): Stage[] {
+export function stagesOf(p: Proceeding, today: string | null): Stage[] {
   const open = isOpen(p, today), L = p.list;
   const S: Omit<Stage, "state">[] = [];
   S.push({ t: "حكم افتتاح الإجراء", when: p.opened, done: true, note: p.openNote });
   S.push({ t: "الإعلان عن الافتتاح", when: p.ann?.on, done: !!p.ann, note: p.ann && !p.ann.ad ? p.ann.note : undefined });
-  S.push({ t: "تقديم المطالبات", when: p.deadline, done: !!p.deadline && !open, current: open });
+  S.push({ t: "تقديم المطالبات", when: p.deadline, done: today !== null && !!p.deadline && !open, current: open });
   const listStage = (t: string) => ({ t, when: L && (L.approved || L.filed), done: !!(L && (p.track !== "reorg" || L.approved)) });
   if (p.track === "reorg") {
     S.push(listStage("اعتماد قائمة المطالبات"));
-    S.push({ t: "تصويت الدائنين على المقترح", when: p.vote, done: !!p.vote && today >= p.vote });
+    S.push({ t: "تصويت الدائنين على المقترح", when: p.vote, done: today !== null && !!p.vote && today >= p.vote });
     S.push({ t: "مصادقة المحكمة على المقترح" });
     S.push({ t: "تنفيذ الخطة" });
   } else {
@@ -287,7 +293,9 @@ export function headline(s: Stage | undefined, p: Proceeding): string {
 }
 
 /** the label shown for each proceeding in the index */
-export function statusOf(p: Proceeding, today: string): { open: boolean; text: string } {
+export function statusOf(p: Proceeding, today: string | null): { open: boolean; text: string } {
+  // Static HTML must not imply that a deadline is currently open or closed.
+  if (today === null && p.deadline && !p.list) return { open: false, text: `آخر موعد: ${fmt(p.deadline)}` };
   if (isOpen(p, today)) return { open: true, text: "باب المطالبات مفتوح" };
   const s = stagesOf(p, today).find(x => x.state === "latest");
   const map: Record<string, string> = {
@@ -309,10 +317,15 @@ export function docsOf(p: Proceeding) {
 }
 
 /* ---------- notices ---------- */
-export type NoticePhase = "before" | "during" | "after";
-export const phaseOf = (n: ProceedingNotice, now: number): NoticePhase =>
-  now < Date.parse(n.start) ? "before" : now <= Date.parse(n.end) ? "during" : "after";
-export const activeNotice = (p: Proceeding, now: number) => (p.notices || []).find(n => phaseOf(n, now) !== "after");
+export type NoticePhase = "unknown" | "before" | "during" | "after";
+export const phaseOf = (n: ProceedingNotice, now: number | null): NoticePhase =>
+  now === null || !Number.isFinite(now) ? "unknown" :
+    now < Date.parse(n.start) ? "before" : now <= Date.parse(n.end) ? "during" : "after";
+export const activeNotice = (p: Proceeding, now: number | null) =>
+  (p.notices || []).find(n => {
+    const phase = phaseOf(n, now);
+    return phase === "before" || phase === "during";
+  });
 export function untilText(iso: string, now: number) {
   let s = Math.max(0, Math.round((Date.parse(iso) - now) / 1000));
   const d = Math.floor(s / 86400); s -= d * 86400;
