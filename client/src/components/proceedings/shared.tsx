@@ -1,20 +1,25 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import stylesUrl from "@/styles/proceedings.css?url";
-import { DATA_AS_OF } from "@/data/proceedings";
 
 /**
- * The first render uses the date the data was read, so the prerendered page and the
- * hydrating client agree; the real clock takes over once the page is live.
+ * The prerender and initial hydration deliberately have no current time.
+ * Only a live browser clock may drive date-relative labels.
  */
-const AS_OF_MS = Date.parse(`${DATA_AS_OF}T12:00:00+03:00`);
-export function useNow(tickMs?: number) {
-  const [now, setNow] = useState(AS_OF_MS);
+export function useNow(tickMs = 30_000) {
+  const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
-    setNow(Date.now());
-    if (!tickMs) return;
-    const id = window.setInterval(() => setNow(Date.now()), tickMs);
-    return () => window.clearInterval(id);
+    const refresh = () => {
+      const ms = Date.now();
+      setNow(Number.isFinite(ms) ? ms : null);
+    };
+    refresh();
+    const id = window.setInterval(refresh, tickMs);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [tickMs]);
   return now;
 }

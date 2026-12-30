@@ -44,7 +44,7 @@ export default function ProceedingsIndex() {
         </div>
       </section>
 
-      {openP.length > 0 && (
+      {today !== null && openP.length > 0 && (
         <section className="opennow" aria-labelledby="on-h">
           <div className="wrap">
             <div className="hd"><h2 id="on-h">باب المطالبات مفتوح الآن</h2><p>يُحسب آخر يوم من المدة كاملاً</p></div>

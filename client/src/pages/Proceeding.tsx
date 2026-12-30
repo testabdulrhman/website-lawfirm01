@@ -25,7 +25,7 @@ export default function Proceeding() {
   const [location] = useLocation();
   const slug = decodeURIComponent(location.split(/[?#]/, 1)[0].replace(/\/+$/, "").split("/")[2] || "");
   const p = findProceeding(slug);
-  const now = useNow(p?.notices?.length ? 30_000 : undefined);
+  const now = useNow();
 
   useSEO({
     title: p ? proceedingTitle(p) : "الإجراء غير موجود",
@@ -39,7 +39,7 @@ export default function Proceeding() {
   return <CasePage p={p} now={now} />;
 }
 
-function CasePage({ p, now }: { p: P; now: number }) {
+function CasePage({ p, now }: { p: P; now: number | null }) {
   const T = TRACK[p.track];
   const today = riyadhDay(now);
   const open = isOpen(p, today);
@@ -102,20 +102,21 @@ function CasePage({ p, now }: { p: P; now: number }) {
       </section>
 
       <div className="wrap">
-        {notice ? (
+        {notice && now !== null ? (
           <NoticeBanner p={p} n={notice} now={now} />
         ) : (
           <div className={`status${open ? " is-open" : ""}`}>
             <div className="st-txt">
               <p className="label">للدائنين</p>
-              <p className="st-h">{open ? `باب المطالبات مفتوح حتى ${fmt(p.deadline)}` : "تابع مطالبتك وراسل الأمين"}</p>
+              <p className="st-h">{open ? `باب المطالبات مفتوح حتى ${fmt(p.deadline)}` : today === null && p.deadline ? `آخر موعد مسجّل لتقديم المطالبات: ${fmt(p.deadline)}` : "تابع مطالبتك وراسل الأمين"}</p>
               <p className="st-s">
-                {open && <><b>{leftText(daysLeft(p, today))}.</b> </>}
+                {open && today !== null && <><b>{leftText(daysLeft(p, today))}.</b> </>}
+                {today === null && p.deadline && <>راجع المستندات والإعلانات أدناه وبوابة الدائن للتحقق من حالة المطالبات. </>}
                 من بوابة الدائن تُقدَّم المطالبات ومستنداتها وتُتابَع، ومنها تُراسَل {T.role}.
               </p>
             </div>
             <div className="st-act">
-              <a className="btn ink" href={FIRM.portal} {...ext}>{open ? "تقديم مطالبة" : "متابعة مطالبة"} <Arrow /></a>
+              <a className="btn ink" href={FIRM.portal} {...ext}>{open ? "تقديم مطالبة" : today === null ? "بوابة الدائن" : "متابعة مطالبة"} <Arrow /></a>
               {open && <a className="btn ghost" href={FIRM.portal} {...ext}>متابعة مطالبة</a>}
             </div>
           </div>

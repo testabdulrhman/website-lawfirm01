@@ -33,9 +33,9 @@ export default function ProceedingNotice() {
   return <NoticePage p={p} n={n} now={now} />;
 }
 
-function NoticePage({ p, n, now }: { p: Proceeding; n: N; now: number }) {
+function NoticePage({ p, n, now }: { p: Proceeding; n: N; now: number | null }) {
   const ph = phaseOf(n, now);
-  const meetingOn = now >= Date.parse(n.meetingAt);
+  const meetingOn = now !== null && now >= Date.parse(n.meetingAt);
 
   return (
     <ProceedingsShell>
@@ -59,7 +59,8 @@ function NoticePage({ p, n, now }: { p: Proceeding; n: N; now: number }) {
             <p className="label">موعد التصويت</p>
             <p className="ev-day">{n.dayAr} {fmt(n.date)}</p>
             <p className="ev-meta">{n.dateH} · من 1:00 إلى 3:00 مساءً · الاجتماع الإلكتروني من 12:30 ظهراً</p>
-            {ph === "before" && <p className="ev-state">يبدأ التصويت بعد <b>{untilText(n.start, now)}</b></p>}
+            {ph === "before" && now !== null && <p className="ev-state">يبدأ التصويت بعد <b>{untilText(n.start, now)}</b></p>}
+            {ph === "unknown" && <p className="ev-state">الموعد وفق الإعلان؛ راجع بوابة الدائن للتحقق من الحالة الحالية.</p>}
             {ph === "during" && <p className="ev-state live"><span></span>التصويت مفتوح الآن حتى 3:00 مساءً</p>}
             {ph === "after" && <p className="ev-state done">انتهت فترة التصويت</p>}
           </div>
@@ -69,7 +70,7 @@ function NoticePage({ p, n, now }: { p: Proceeding; n: N; now: number }) {
             ) : (
               <>
                 <a className="btn ink" href={FIRM.portal} {...ext}>{ph === "during" ? "التصويت الآن عبر بوابة الدائن" : "بوابة الدائن"} <Arrow /></a>
-                <a className="btn ghost" href={n.meeting} {...ext}>رابط الاجتماع</a>
+                {ph !== "unknown" && <a className="btn ghost" href={n.meeting} {...ext}>رابط الاجتماع</a>}
                 {ph === "before" && (
                   <>
                     <a className="btn ghost" href={n.cal} {...ext}>Google Calendar</a>
@@ -111,7 +112,7 @@ function LinkRow({ href, ph, ar, en }: {
 }) {
   const one = (x: typeof ar) => (
     <>
-      {ph === "after" ? <span className="lk off">{x.off}</span> : <a className="lk" href={href} {...ext}>{x.btn}</a>}
+      {ph === "after" || ph === "unknown" ? <span className="lk off">{x.off}</span> : <a className="lk" href={href} {...ext}>{x.btn}</a>}
       <small>{x.state}</small>
     </>
   );
@@ -133,18 +134,18 @@ function Block({ b, n, ph, meetingOn }: { b: N["text"][number]; n: N; ph: Notice
     return (
       <LinkRow href={FIRM.portal} ph={ph}
         ar={{ btn: "فتح بوابة التصويت", off: "رابط التصويت",
-          state: ph === "after" ? "انتهت فترة التصويت" : ph === "during" ? "التصويت مفتوح الآن" : "يمكن فتح بوابة الدائن وتجهيز الدخول مسبقاً؛ يبدأ التصويت يوم الأحد 16/08/2026م الساعة 1:00 مساءً" }}
+          state: ph === "unknown" ? "موعد التصويت وفق الإعلان أعلاه؛ تحقق من الحالة عبر بوابة الدائن." : ph === "after" ? "انتهت فترة التصويت" : ph === "during" ? "التصويت مفتوح الآن" : "يمكن فتح بوابة الدائن وتجهيز الدخول مسبقاً؛ يبدأ التصويت يوم الأحد 16/08/2026م الساعة 1:00 مساءً" }}
         en={{ btn: "Open Creditor Portal", off: "Voting Link",
-          state: ph === "after" ? "Voting period has ended" : ph === "during" ? "Voting is now open" : "You may open the Creditor Portal and prepare in advance; voting starts on Sunday, 16 August 2026 at 1:00 PM" }} />
+          state: ph === "unknown" ? "Voting schedule as announced above; check the Creditor Portal for the current status." : ph === "after" ? "Voting period has ended" : ph === "during" ? "Voting is now open" : "You may open the Creditor Portal and prepare in advance; voting starts on Sunday, 16 August 2026 at 1:00 PM" }} />
     );
   }
   if (k === "meetlink") {
     return (
       <LinkRow href={n.meeting} ph={ph}
         ar={{ btn: "فتح رابط الاجتماع", off: "رابط الاجتماع",
-          state: ph === "after" ? "انتهى الاجتماع" : meetingOn ? "الاجتماع منعقد الآن" : "يمكن فتح الرابط وتجهيز Microsoft Teams مسبقاً؛ يبدأ الاجتماع يوم الأحد 16/08/2026م الساعة 12:30 ظهراً" }}
+          state: ph === "unknown" ? "موعد الاجتماع وفق الإعلان أعلاه." : ph === "after" ? "انتهى الاجتماع" : meetingOn ? "الاجتماع منعقد الآن" : "يمكن فتح الرابط وتجهيز Microsoft Teams مسبقاً؛ يبدأ الاجتماع يوم الأحد 16/08/2026م الساعة 12:30 ظهراً" }}
         en={{ btn: "Open Meeting Link", off: "Meeting Link",
-          state: ph === "after" ? "Meeting has ended" : meetingOn ? "Meeting is in progress" : "You may open the link and prepare Microsoft Teams in advance; the meeting starts on Sunday, 16 August 2026 at 12:30 PM" }} />
+          state: ph === "unknown" ? "Meeting schedule as announced above." : ph === "after" ? "Meeting has ended" : meetingOn ? "Meeting is in progress" : "You may open the link and prepare Microsoft Teams in advance; the meeting starts on Sunday, 16 August 2026 at 12:30 PM" }} />
     );
   }
   if (k === "proposal") {
