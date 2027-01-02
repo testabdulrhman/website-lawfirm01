@@ -24,11 +24,16 @@ import {
   Video,
   AlertCircle,
   ArrowRight,
+  Copy,
 } from 'lucide-react';
 
 import { useSEO, schemas } from '@/hooks/useSEO';
 import { useTranslation } from '@/hooks/useTranslation';
 import { localePath } from '@/lib/localePath';
+import {
+  bestEffort, classifyBookingResponse, storeBookingResult,
+  type BookingResult, type MeetingMethod,
+} from '@/lib/bookingResult';
 import {
   trackBookingStart,
   trackBookingSlotSelected,
@@ -48,7 +53,6 @@ interface DayInfo {
   date: string;
   count: number;
 }
-type MeetingMethod = 'remote' | 'onsite';
 
 const METHOD_LABEL: Record<MeetingMethod, string> = {
   remote: 'عن بُعد',
@@ -170,6 +174,14 @@ export default function Appointments() {
   const [honeypot, setHoneypot] = useState(''); // مصيدة — يبقى فارغاً لدى البشر
 
   const [saving, setSaving] = useState(false);
+  const [confirmed, setConfirmed] = useState<BookingResult | null>(null);
+  const [unknown, setUnknown] = useState(false);
+  const submitLocked = useRef(false);
+  const resultPanel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (confirmed || unknown) resultPanel.current?.focus();
+  }, [confirmed, unknown]);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
 
@@ -177,7 +189,7 @@ export default function Appointments() {
   const idemKey = useRef<string>('');
   const startedTracked = useRef(false);
 
-  // مفتاح إخماد التكرار: ثابت لكل محاولة حجز، ويُجدَّد بعد النجاح فقط
+  // مفتاح إخماد التكرار: ثابت لكل محاولة حجز في هذه الصفحة
   useEffect(() => {
     startedAt.current = Date.now();
     idemKey.current =
@@ -302,6 +314,7 @@ export default function Appointments() {
     !!service && !!method && !!date && !!time && name.trim().length >= 3 && phoneValid && emailValid && consent;
 
   const submit = async () => {
+    if (submitLocked.current || confirmed || unknown || !service || !method || !date || !time) return;
     // تحقق مسبق برسائل محددة — لا رسالة عامة
     if (name.trim().length < 3) return setFieldError('اكتب اسمك الكامل (٣ أحرف على الأقل).');
     if (!phoneValid) return setFieldError('رقم الجوال غير صحيح — أدخل رقم جوال سعودي مثل 0512345678.');
@@ -310,9 +323,11 @@ export default function Appointments() {
 
     setFieldError(null);
     setError(null);
+    submitLocked.current = true;
     setSaving(true);
-    trackBookingSubmit(service!.key, method!);
+    bestEffort(() => trackBookingSubmit(service.key, method));
 
+    let reply: ReturnType<typeof classifyBookingResponse>;
     try {
       const res = await fetch(ENDPOINT, {
         method: 'POST',
@@ -334,51 +349,62 @@ export default function Appointments() {
           idempotency_key: idemKey.current,
         }),
       });
-      const data = await res.json();
-
-      if (res.status === 409) {
-        // الوقت اختُطف أثناء التعبئة — نُحدّث الأوقات ونُرجع المستخدم لاختيار وقت
-        trackBookingError('slot_taken');
-        setTime(null);
-        setSlots(data.slots ?? []);
-        setError(data.error || 'حُجز هذا الوقت للتو. اختر وقتاً آخر من القائمة المحدّثة.');
-        return;
-      }
-      if (!res.ok || data.error) {
-        trackBookingError(res.status === 429 ? 'rate_limited' : 'server_error');
-        setError(data.error || 'تعذّر إتمام الحجز. حاول بعد قليل أو اتصل بالمكتب.');
-        return;
-      }
-
-      trackBookingSuccess(service!.key, method!, idemKey.current);
-      // ⚠️ لا بيانات شخصية في الرابط — نمرّر الملخص عبر sessionStorage فقط
-      sessionStorage.setItem(
-        'redwan_booking_result',
-        JSON.stringify({
-          reference_no: data.reference_no,
-          date: data.date,
-          time: data.time,
-          service_name: service!.name,
-          method,
-          duration: data.duration_minutes ?? service!.duration,
-        })
-      );
-      // Give the consented analytics request a brief chance to leave the page
-      // before navigation. The booking is already confirmed at this point.
-      await new Promise((resolve) => window.setTimeout(resolve, 500));
-      window.location.assign(lp('/appointments/success'));
+      reply = classifyBookingResponse(res.status, await res.json(), {
+        service_name: service.name, method, duration: service.duration,
+      });
     } catch {
-      trackBookingError('network');
-      setError('تعذّر الاتصال بنظام المواعيد ولم يُحفَظ الحجز. حاول بعد قليل أو اتصل بالمكتب.');
-    } finally {
+      // The server may already have accepted the request. Do not invite a retry.
+      setUnknown(true);
       setSaving(false);
+      bestEffort(() => trackBookingError('network'));
+      return;
+    }
+
+    if (reply.kind === 'confirmed') {
+      // Commit response evidence before any optional browser side effect.
+      setConfirmed(reply.result);
+      setSaving(false);
+      bestEffort(() => trackBookingSuccess(service.key, method, idemKey.current));
+      let stored = false;
+      bestEffort(() => { stored = storeBookingResult(reply.result, window.sessionStorage); });
+      if (stored) {
+        // Keep the existing brief interval for consented analytics; a failed
+        // navigation leaves the confirmation visible, not an error or retry.
+        try {
+          await new Promise((resolve) => window.setTimeout(resolve, 500));
+          window.location.assign(lp('/appointments/success'));
+        } catch {
+          // The confirmed receipt remains visible in this page.
+        }
+      }
+      return;
+    }
+
+    if (reply.kind === 'unknown') {
+      setUnknown(true);
+      setSaving(false);
+      bestEffort(() => trackBookingError('server_error'));
+      return;
+    }
+
+    // Only the API's explicit rejection allows editing and a fresh submission.
+    submitLocked.current = false;
+    setSaving(false);
+    if (reply.kind === 'slot_taken') {
+      setTime(null);
+      setSlots(reply.slots);
+      setError(reply.message);
+      bestEffort(() => trackBookingError('slot_taken'));
+    } else {
+      setError(reply.message);
+      bestEffort(() => trackBookingError(reply.reason));
     }
   };
 
   const onFirstInteraction = () => {
     if (!startedTracked.current) {
       startedTracked.current = true;
-      trackBookingStart();
+      bestEffort(trackBookingStart);
     }
   };
 
@@ -442,6 +468,23 @@ export default function Appointments() {
       <section className="bg-[var(--color-cream)] py-12 md:py-20">
         <div className="container mx-auto px-4 lg:px-8">
           <div className="max-w-3xl mx-auto">
+            {confirmed ? (
+              <div ref={resultPanel} tabIndex={-1} role="status">
+                <ConfirmedBooking result={confirmed} />
+              </div>
+            ) : unknown ? (
+              <div ref={resultPanel} tabIndex={-1} role="alert"
+                className="border-r-2 border-[var(--color-gold)] bg-white p-6">
+                <h2 className="font-heading text-lg font-semibold text-[var(--color-navy)]">
+                  تعذّر التحقق من تأكيد الحجز
+                </h2>
+                <p className="mt-3 font-body text-sm text-[var(--color-navy)]/75">
+                  قد يكون الموعد حُجز بالفعل. يرجى التواصل مع المكتب للتحقق من حالة الموعد قبل إعادة الحجز.
+                </p>
+                <a href="tel:920032760" className="mt-3 inline-block font-heading text-[var(--color-navy)] underline">920032760</a>
+              </div>
+            ) : (
+              <fieldset disabled={saving} className="min-w-0 border-0 p-0">
             {/* مؤشر الخطوات */}
             <ol className="flex flex-wrap items-center gap-x-2 gap-y-2 mb-8" aria-label="خطوات الحجز">
               {STEPS.map((label, i) => (
@@ -688,7 +731,7 @@ export default function Appointments() {
                         type="button"
                         onClick={() => {
                           setTime(s);
-                          trackBookingSlotSelected(service!.key);
+                          bestEffort(() => trackBookingSlotSelected(service!.key));
                         }}
                         className={`border py-2.5 font-heading text-sm transition-colors ${
                           time === s
@@ -846,9 +889,11 @@ export default function Appointments() {
                   )}
                 </button>
                 <p className="mt-3 text-center font-body text-xs text-[var(--color-navy)]/50">
-                  لا يُحجز الموعد إلا بعد ظهور الرقم المرجعي.
+                  الرقم المرجعي هو إثبات تأكيد الموعد.
                 </p>
               </FormBlock>
+            )}
+              </fieldset>
             )}
           </div>
         </div>
@@ -948,6 +993,43 @@ function Summary({ label, value }: { label: string; value: string }) {
     <div className="flex items-baseline gap-2">
       <dt className="font-heading text-xs text-[var(--color-navy)]/50 shrink-0">{label}:</dt>
       <dd className="font-body text-sm text-[var(--color-navy)]">{value}</dd>
+    </div>
+  );
+}
+
+/** Inline receipt also works when navigation or session storage is blocked. */
+function ConfirmedBooking({ result }: { result: BookingResult }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(result.reference_no);
+      setCopied(true);
+    } catch {
+      // The reference remains selectable for manual copying.
+    }
+  };
+  return (
+    <div className="border border-[var(--color-gold)]/40 bg-white p-6 text-center">
+      <CalendarCheck className="mx-auto mb-3 h-8 w-8 text-[var(--color-gold)]" />
+      <h2 className="font-display text-xl font-bold text-[var(--color-navy)]">تم تأكيد موعدك</h2>
+      <p className="mt-3 font-body text-sm text-[var(--color-navy)]/70">احتفظ بالرقم المرجعي للاستفسار عن الموعد.</p>
+      <p dir="ltr" className="mt-4 select-text break-all font-display text-2xl font-bold text-[var(--color-navy)]">
+        {result.reference_no}
+      </p>
+      <button type="button" onClick={copy}
+        className="mt-3 inline-flex items-center gap-2 border border-black/10 px-4 py-2 font-heading text-xs text-[var(--color-navy)]">
+        {copied ? <><Check className="h-3.5 w-3.5" /> نُسخ</> : <><Copy className="h-3.5 w-3.5" /> نسخ الرقم</>}
+      </button>
+      <dl className="mx-auto mt-5 max-w-md space-y-2 text-right">
+        <Summary label="الخدمة" value={result.service_name} />
+        <Summary label="طريقة الاجتماع" value={METHOD_LABEL[result.method]} />
+        <Summary label="التاريخ الميلادي" value={result.date ? gregFull(new Date(`${result.date}T00:00:00`)) : '—'} />
+        <Summary label="الوقت" value={result.time ? `${to12h(result.time)} (بتوقيت الرياض)` : '—'} />
+        <Summary label="المدة" value={`${result.duration} دقيقة`} />
+      </dl>
+      <p className="mt-4 font-body text-sm text-[var(--color-navy)]/70">
+        للاستفسار أو تعديل الموعد، اتصل على <a href="tel:920032760" className="underline">920032760</a>.
+      </p>
     </div>
   );
 }

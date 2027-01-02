@@ -2,7 +2,7 @@
  * تأكيد الحجز — redwan.sa/appointments/success  (noindex)
  *
  * ⚠️ لا تُمرَّر أي بيانات شخصية في الرابط. ملخص الموعد يُقرأ من sessionStorage
- *    الذي كتبته صفحة الحجز، ويُمسح بعد القراءة فلا يبقى بعد إغلاق التبويب.
+ *    الذي كتبته صفحة الحجز، ويُحتفظ به ضمن جلسة التبويب.
  *
  * ⚠️ تحديث هذه الصفحة لا يُنشئ موعداً ثانياً — لا يوجد أي نداء شبكة هنا.
  */
@@ -14,14 +14,7 @@ import { useSEO } from '@/hooks/useSEO';
 import { useTranslation } from '@/hooks/useTranslation';
 import { localePath } from '@/lib/localePath';
 
-interface BookingResult {
-  reference_no: string;
-  date: string;
-  time: string;
-  service_name: string;
-  method: 'remote' | 'onsite';
-  duration: number;
-}
+import { BOOKING_RESULT_KEY, readBookingResult, type BookingResult } from '@/lib/bookingResult';
 
 const HIJRI = 'ar-SA-u-ca-islamic-umalqura-nu-latn';
 const GREG = 'ar-SA-u-nu-latn-ca-gregory';
@@ -46,8 +39,8 @@ export default function AppointmentSuccess() {
   const lp = (p: string) => localePath(p, lang);
 
   useSEO({
-    title: 'تم تأكيد الموعد',
-    description: 'تأكيد حجز موعد مع شركة عبدالرحمن بن رضوان المشيقح للمحاماة وإدارة إجراءات الإفلاس.',
+    title: 'نتيجة حجز الموعد',
+    description: 'نتيجة حجز موعد مع شركة عبدالرحمن بن رضوان المشيقح للمحاماة وإدارة إجراءات الإفلاس.',
     canonical: '/appointments/success',
     noindex: true,
   });
@@ -58,8 +51,7 @@ export default function AppointmentSuccess() {
 
   useEffect(() => {
     try {
-      const raw = sessionStorage.getItem('redwan_booking_result');
-      if (raw) setResult(JSON.parse(raw) as BookingResult);
+      setResult(readBookingResult(sessionStorage.getItem(BOOKING_RESULT_KEY)));
     } catch {
       /* ملخص غير مقروء — نعرض الحالة البديلة */
     }
@@ -77,7 +69,7 @@ export default function AppointmentSuccess() {
     }
   };
 
-  const dateObj = result ? new Date(`${result.date}T00:00:00`) : null;
+  const dateObj = result?.date ? new Date(`${result.date}T00:00:00`) : null;
 
   return (
     <>
@@ -108,10 +100,10 @@ export default function AppointmentSuccess() {
             </div>
             <div>
               <h1 className="font-display text-2xl md:text-4xl font-bold text-white mb-3">
-                تم تأكيد موعدك
+                {result ? 'تم تأكيد موعدك' : 'نتيجة حجز الموعد'}
               </h1>
               <p className="font-body text-sm md:text-base text-white/60 max-w-2xl">
-                نتشرّف باستقبالك. احتفظ بالرقم المرجعي لأي استفسار عن الموعد.
+                {result ? 'نتشرّف باستقبالك. احتفظ بالرقم المرجعي لأي استفسار عن الموعد.' : 'تظهر تفاصيل التأكيد عند توفر ملخص الحجز.'}
               </p>
             </div>
           </div>
@@ -168,7 +160,7 @@ export default function AppointmentSuccess() {
                     value={dateObj ? `${weekdayOf(dateObj)} — ${hijriFull(dateObj)}` : '—'}
                   />
                   <Row label="التاريخ الميلادي" value={dateObj ? gregFull(dateObj) : '—'} />
-                  <Row label="الوقت" value={`${to12h(result.time)} (بتوقيت الرياض)`} />
+                  <Row label="الوقت" value={result.time ? `${to12h(result.time)} (بتوقيت الرياض)` : '—'} />
                   <Row label="المدة" value={`${result.duration} دقيقة`} />
                 </dl>
 
@@ -195,7 +187,7 @@ export default function AppointmentSuccess() {
                 </p>
                 <p className="font-body text-sm text-[var(--color-navy)]/65 mb-6">
                   تُعرض تفاصيل الموعد هنا مباشرة بعد إتمام الحجز. إن كنت قد حجزت وأغلقت الصفحة،
-                  فالموعد محفوظ لدينا — اتصل بالمكتب للاستعلام.
+                  فيرجى التواصل مع المكتب للتحقق من حالة الموعد قبل إعادة الحجز.
                 </p>
                 <Link
                   href={lp('/appointments')}
