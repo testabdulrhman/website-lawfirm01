@@ -2527,8 +2527,8 @@
     "canonical": "https://redwan.sa/appointments"
   },
   "/appointments/success": {
-    "title": "تم تأكيد الموعد",
-    "description": "تأكيد حجز الموعد.",
+    "title": "نتيجة حجز الموعد",
+    "description": "نتيجة حجز الموعد.",
     "ogUrl": "https://redwan.sa/appointments/success",
     "ogType": "website",
     "ogImage": null,
